@@ -1,0 +1,10 @@
+{
+  "Version": "1.0",
+  "Policy": {
+    "Excluded_Tables": ["audit_log"],
+    "Excluded_Procs": ["internal_function"],
+    "Excluded_Tools": ["products_delete"],
+    "Excluded_Actions": { "*": ["delete"] },
+    "Allowed_Actions": { "products": ["query", "get"] }
+  }
+}

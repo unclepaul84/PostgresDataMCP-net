@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Host PostgreSQL schema-driven MCP tools in ASP.NET Core.</Description>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Npgsql" Version="10.0.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <ProjectReference Include="../PostgresDataMCP.Contracts/PostgresDataMCP.Contracts.csproj" />
+    <InternalsVisibleTo Include="PostgresDataMCP.Tests" />
+  </ItemGroup>
+
+</Project>

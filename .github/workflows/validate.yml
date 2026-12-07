@@ -1,0 +1,73 @@
+name: Validate
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: 0.1.0
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify Docker
+        run: docker info
+      - name: Restore
+        run: dotnet restore PostgresDataMCP.sln
+      - name: Build
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: dotnet build PostgresDataMCP.sln -c Release --no-restore -p:Version="$PACKAGE_VERSION"
+      - name: Full Testcontainers suite
+        run: dotnet test PostgresDataMCP.sln -c Release --no-build --logger trx --results-directory TestResults
+      - name: Require executed tests without skips
+        run: python3 eng/check-test-results.py TestResults
+      - name: Pack libraries
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: |
+          dotnet pack PostgresDataMCP.Contracts -c Release --no-build -p:Version="$PACKAGE_VERSION" -o artifacts/packages
+          dotnet pack PostgresDataMCP -c Release --no-build -p:Version="$PACKAGE_VERSION" -o artifacts/packages
+          python3 eng/check-packages.py artifacts/packages "$PACKAGE_VERSION"
+      - name: Consume packed libraries with PostgreSQL
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: |
+          dotnet restore eng/PackageSmokeTests/PackageSmokeTests.csproj --configfile eng/PackageSmokeTests/NuGet.Config --packages "$PWD/artifacts/consumer-packages" -p:PackageVersion="$PACKAGE_VERSION"
+          dotnet test eng/PackageSmokeTests/PackageSmokeTests.csproj -c Release --no-restore -p:PackageVersion="$PACKAGE_VERSION" --logger trx --results-directory PackageTestResults
+          python3 eng/check-test-results.py PackageTestResults
+      - name: Validate executable container
+        run: bash eng/check-container.sh
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq --filter label=org.testcontainers=true); do
+            docker logs "$container" || true
+          done
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            TestResults
+            PackageTestResults
+          if-no-files-found: warn
+      - name: Validated packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*
+          if-no-files-found: error

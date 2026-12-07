@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./examples/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mcp:
+    build: .
+    environment:
+      POSTGRES_MCP_DB_CONNECTION: Host=db;Database=postgres;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "127.0.0.1:${POSTGRES_MCP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
